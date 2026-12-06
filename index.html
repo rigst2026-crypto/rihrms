@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roottoo Innovation HRMS</title>
+<link rel="icon" href="logo.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--g:#0a7a45;--gd:#075c34;--gl:#e6f3ec;--ink:#14231b;--mut:#5d6f64;--line:#d9e4dd;--bg:#f5f8f6;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit}
+header{background:var(--g);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:wrap}
+header img{height:42px;border-radius:50%;background:#fff}
+header h1{font-size:18px;margin:0;font-weight:600;flex:1}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+button{padding:8px 14px;border:0;border-radius:6px;background:var(--g);color:#fff;cursor:pointer}
+button:hover{background:var(--gd)}
+button.ghost{background:#fff;color:var(--g);border:1px solid var(--g)}
+button.del{background:#fff;color:var(--red);border:1px solid var(--red);padding:4px 10px}
+button.del:hover{background:var(--red);color:#fff}
+header button{background:#fff;color:var(--g)}
+header button.del{background:transparent;color:#fff;border-color:#fff}
+:focus-visible{outline:3px solid #f2b705;outline-offset:2px}
+nav{display:flex;gap:4px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;color:var(--mut);border-radius:0;padding:12px 16px;border-bottom:3px solid transparent}
+nav button.on{color:var(--g);border-color:var(--g);font-weight:600}
+main{max-width:1050px;margin:0 auto;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--line);border-left:5px solid var(--g);padding:14px 16px;border-radius:6px}
+.stat b{display:block;font-size:28px;color:var(--g)}
+form.row{display:flex;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);padding:12px;border-radius:6px;margin-bottom:16px}
+form.row input,form.row select{flex:1 1 150px}
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--gl);color:var(--gd);font-weight:600}
+.tag{padding:2px 8px;border-radius:10px;background:var(--gl);color:var(--gd);font-size:13px}
+.tag.Rejected{background:#fbe4e2;color:var(--red)}.tag.Pending{background:#fff3cd;color:#7a5b00}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+#auth{max-width:380px;margin:8vh auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:28px;text-align:center}
+#auth img{width:120px}
+#auth input{width:100%;margin:6px 0}
+#auth button{width:100%;margin-top:6px}
+#msg{color:var(--red);min-height:22px;font-size:14px}
+.hide{display:none!important}
+.cfg{max-width:560px;margin:10vh auto;background:#fff;padding:24px;border-radius:8px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div id="cfg" class="cfg hide"><h2>Connect Supabase</h2><p>In Netlify, add the environment variables <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code>, then redeploy. Run <b>schema.sql</b> in the Supabase SQL Editor first.</p></div>
+
+<section id="auth" class="hide">
+  <img src="logo.png" alt="Roottoo Innovation">
+  <h2>Sign in to HRMS</h2>
+  <input id="em" type="email" placeholder="Work email" autocomplete="email">
+  <input id="pw" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
+  <button id="in">Sign in</button>
+  <button id="up" class="ghost">Create account</button>
+  <p id="msg" role="alert"></p>
+</section>
+
+<div id="app" class="hide">
+<header>
+  <img src="logo.png" alt="Roottoo Innovation">
+  <h1>Roottoo Innovation HRMS</h1>
+  <div class="bar">
+    <select id="co" aria-label="Company"></select>
+    <button id="addCo">Add company</button>
+    <button id="delCo" class="del">Delete company</button>
+    <button id="out">Sign out</button>
+  </div>
+</header>
+<nav id="tabs">
+  <button data-t="dash" class="on">Dashboard</button>
+  <button data-t="emp">Employees</button>
+  <button data-t="lv">Leave</button>
+  <button data-t="att">Attendance</button>
+</nav>
+<main id="view"></main>
+</div>
+
+<script src="config.js"></script>
+<script>
+// Uses config.js (from Netlify env vars) when present, otherwise these built-in public values.
+const DEFAULTS = {
+  SUPABASE_URL: "https://fwxmxhtnitltfndmbnbg.supabase.co",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3eG14aHRuaXRsdGZuZG1ibmJnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NTA1NjMsImV4cCI6MjExMjEyNjU2M30.rATNYWk2t7wq5dW-7tSDkpjZlDzoGQCssfm2VYRGvcQ"
+};
+const {SUPABASE_URL, SUPABASE_ANON_KEY} = Object.assign({}, DEFAULTS, window.APP_CONFIG || {});
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => new Date().toISOString().slice(0,10);
+const time = t => t ? new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "–";
+let db, companies = [], cid = null, tab = "dash", D = {emp:[], lv:[], att:[]};
+
+function fatal(msg){
+  const c = $("#cfg"); c.classList.remove("hide");
+  c.innerHTML = `<h2>Setup problem</h2><p>${esc(msg)}</p>`;
+  $("#auth").classList.add("hide"); $("#app").classList.add("hide");
+}
+window.addEventListener("error", e => fatal("Script error: " + e.message));
+window.addEventListener("unhandledrejection", e => console.error(e.reason));
+
+try {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    fatal("config.js is missing or empty. In Netlify, add SUPABASE_URL and SUPABASE_ANON_KEY (Site configuration > Environment variables), make sure netlify.toml and build.js are in the repo, then redeploy.");
+  } else if (typeof supabase === "undefined") {
+    fatal("The Supabase library could not load. Check your internet connection or ad blocker and refresh.");
+  } else {
+    db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Never await Supabase calls inside this callback (it deadlocks); defer instead.
+    db.auth.onAuthStateChange((_e, s) => { setTimeout(() => s ? boot() : showAuth(), 0); });
+    // Safety net: if no auth event arrives, show the sign-in screen.
+    setTimeout(() => { if (!booted && $("#auth").classList.contains("hide") && $("#cfg").classList.contains("hide")) showAuth(); }, 3000);
+  }
+} catch (err) { fatal(err.message); }
+
+let booted = false;
+function showAuth(){ booted = false; companies = []; cid = null; $("#app").classList.add("hide"); $("#auth").classList.remove("hide"); }
+async function sign(kind){
+  const {error} = await db.auth[kind === "up" ? "signUp" : "signInWithPassword"]({email:$("#em").value.trim(), password:$("#pw").value});
+  $("#msg").textContent = error ? error.message : (kind === "up" ? "Account created. Check your email if confirmation is required." : "");
+}
+$("#in").onclick = () => sign("in");
+$("#up").onclick = () => sign("up");
+$("#out").onclick = async () => {
+  try { await db.auth.signOut({scope:"local"}); } catch(e) { console.error(e); }
+  showAuth();
+};
+
+async function boot(){
+  if (booted) return; booted = true;
+  $("#auth").classList.add("hide"); $("#app").classList.remove("hide");
+  await loadCompanies();
+}
+async function loadCompanies(selectId){
+  const {data, error} = await db.from("companies").select("*").order("created_at");
+  if (error){
+    $("#co").innerHTML = "";
+    $("#view").innerHTML = `<div class="tw empty"><b>Could not load companies.</b><br>${esc(error.message)}<br>Run <code>schema.sql</code> in the Supabase SQL Editor, then refresh.</div>`;
+    return;
+  }
+  companies = data;
+  cid = selectId || (companies.find(c => c.id === cid) ? cid : companies[0]?.id) || null;
+  $("#co").innerHTML = companies.map(c => `<option value="${c.id}" ${c.id===cid?"selected":""}>${esc(c.name)}</option>`).join("") || "<option>No companies yet</option>";
+  $("#delCo").disabled = !cid;
+  await loadData();
+}
+async function loadData(){
+  D = {emp:[], lv:[], att:[]};
+  if (cid){
+    const [e,l,a] = await Promise.all([
+      db.from("employees").select("*").eq("company_id",cid).order("name"),
+      db.from("leaves").select("*").eq("company_id",cid).order("created_at",{ascending:false}),
+      db.from("attendance").select("*").eq("company_id",cid).eq("work_date",today())
+    ]);
+    const err = e.error || l.error || a.error;
+    if (err){ $("#view").innerHTML = `<div class="tw empty"><b>Could not load tables.</b><br>${esc(err.message)}<br>Run <code>schema.sql</code> in the Supabase SQL Editor.</div>`; return; }
+    D = {emp:e.data||[], lv:l.data||[], att:a.data||[]};
+  }
+  render();
+}
+$("#co").onchange = e => { cid = e.target.value; loadData(); };
+$("#addCo").onclick = async () => {
+  const name = prompt("Company name");
+  if (!name?.trim()) return;
+  const {data, error} = await db.from("companies").insert({name:name.trim()}).select().single();
+  error ? alert(error.message) : loadCompanies(data.id);
+};
+$("#delCo").onclick = async () => {
+  const c = companies.find(x => x.id === cid);
+  if (!c || !confirm(`Delete "${c.name}" and all its employees, leave and attendance records? This cannot be undone.`)) return;
+  const {error} = await db.from("companies").delete().eq("id", cid);
+  error ? alert(error.message) : (cid = null, loadCompanies());
+};
+$("#tabs").onclick = e => {
+  const t = e.target.dataset.t; if (!t) return;
+  tab = t; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render();
+};
+
+const empName = id => esc(D.emp.find(e => e.id === id)?.name || "Removed");
+const table = (head, rows) => rows.length ? `<div class="tw"><table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.join("")}</table></div>` : `<div class="tw empty">Nothing here yet.</div>`;
+const empOpts = () => D.emp.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join("");
+
+function render(){
+  const v = $("#view");
+  if (!cid){ v.innerHTML = `<div class="tw empty">Add your first company to start managing people.</div>`; return; }
+  if (tab === "dash"){
+    const active = D.emp.filter(e => e.status === "Active").length;
+    const pend = D.lv.filter(l => l.status === "Pending").length;
+    const depts = new Set(D.emp.map(e => e.department).filter(Boolean)).size;
+    v.innerHTML = `<div class="stats">
+      <div class="stat"><b>${D.emp.length}</b>Employees</div>
+      <div class="stat"><b>${active}</b>Active</div>
+      <div class="stat"><b>${depts}</b>Departments</div>
+      <div class="stat"><b>${D.att.length}</b>Checked in today</div>
+      <div class="stat"><b>${pend}</b>Leave requests pending</div></div>`;
+  }
+  if (tab === "emp"){
+    v.innerHTML = `<form class="row" id="fe"><input name="name" placeholder="Full name" required><input name="email" type="email" placeholder="Email"><input name="department" placeholder="Department"><input name="job_title" placeholder="Job title"><input name="join_date" type="date" value="${today()}"><button>Add employee</button></form>` +
+      table(["Name","Email","Department","Title","Joined","Status",""], D.emp.map(e => `<tr><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${esc(e.department)}</td><td>${esc(e.job_title)}</td><td>${esc(e.join_date)}</td>
+      <td><select data-st="${e.id}">${["Active","On leave","Exited"].map(s=>`<option ${s===e.status?"selected":""}>${s}</option>`).join("")}</select></td>
+      <td><button class="del" data-de="${e.id}">Delete</button></td></tr>`));
+    $("#fe").onsubmit = async ev => { ev.preventDefault();
+      const o = Object.fromEntries(new FormData(ev.target)); o.company_id = cid;
+      const {error} = await db.from("employees").insert(o); error ? alert(error.message) : loadData(); };
+  }
+  if (tab === "lv"){
+    v.innerHTML = `<form class="row" id="fl"><select name="employee_id" required>${empOpts()}</select><select name="leave_type"><option>Casual</option><option>Sick</option><option>Earned</option><option>Unpaid</option></select><input name="from_date" type="date" value="${today()}" required><input name="to_date" type="date" value="${today()}" required><input name="reason" placeholder="Reason"><button>Add request</button></form>` +
+      table(["Employee","Type","From","To","Reason","Status",""], D.lv.map(l => `<tr><td>${empName(l.employee_id)}</td><td>${esc(l.leave_type)}</td><td>${esc(l.from_date)}</td><td>${esc(l.to_date)}</td><td>${esc(l.reason)}</td>
+      <td><span class="tag ${esc(l.status)}">${esc(l.status)}</span></td>
+      <td>${l.status==="Pending"?`<button class="ghost" data-ls="Approved|${l.id}">Approve</button> <button class="ghost" data-ls="Rejected|${l.id}">Reject</button> `:""}<button class="del" data-dl="${l.id}">Delete</button></td></tr>`));
+    $("#fl").onsubmit = async ev => { ev.preventDefault();
+      const o = Object.fromEntries(new FormData(ev.target)); o.company_id = cid;
+      const {error} = await db.from("leaves").insert(o); error ? alert(error.message) : loadData(); };
+  }
+  if (tab === "att"){
+    v.innerHTML = `<p>Attendance for <b>${today()}</b></p>` +
+      table(["Employee","Check in","Check out","",""], D.emp.filter(e=>e.status==="Active").map(e => {
+        const a = D.att.find(x => x.employee_id === e.id);
+        return `<tr><td>${esc(e.name)}</td><td>${time(a?.check_in)}</td><td>${time(a?.check_out)}</td>
+        <td>${!a?`<button data-ci="${e.id}">Check in</button>`:(!a.check_out?`<button class="ghost" data-co="${a.id}">Check out</button>`:"")}</td>
+        <td>${a?`<button class="del" data-da="${a.id}">Delete</button>`:""}</td></tr>`; }));
+  }
+}
+
+$("#view").onclick = async e => {
+  const d = e.target.dataset; let r;
+  if (d.de){ if (!confirm("Delete this employee and their leave and attendance records?")) return; r = await db.from("employees").delete().eq("id", d.de); }
+  else if (d.dl){ if (!confirm("Delete this leave request?")) return; r = await db.from("leaves").delete().eq("id", d.dl); }
+  else if (d.da){ r = await db.from("attendance").delete().eq("id", d.da); }
+  else if (d.ls){ const [s,id] = d.ls.split("|"); r = await db.from("leaves").update({status:s}).eq("id", id); }
+  else if (d.ci){ r = await db.from("attendance").insert({company_id:cid, employee_id:d.ci, check_in:new Date().toISOString()}); }
+  else if (d.co){ r = await db.from("attendance").update({check_out:new Date().toISOString()}).eq("id", d.co); }
+  else return;
+  r.error ? alert(r.error.message) : loadData();
+};
+$("#view").onchange = async e => {
+  if (!e.target.dataset.st) return;
+  const {error} = await db.from("employees").update({status:e.target.value}).eq("id", e.target.dataset.st);
+  error ? alert(error.message) : loadData();
+};
+</script>
+</body>
+</html>
